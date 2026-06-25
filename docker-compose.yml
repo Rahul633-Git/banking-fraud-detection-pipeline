@@ -1,0 +1,25 @@
+version: '3.8'
+
+# Created isolated virtual network so our future services can talk to each other
+networks:
+  banking_network:
+    driver: bridge
+
+services:
+  postgres-source:
+    image: postgres:15                  # Pulls the official Postgres version 15 from Docker Hub
+    container_name: postgres_source     # Give our running container a clear name
+    networks:
+      - banking_network                 # Attach it to our private network
+    environment:
+      POSTGRES_USER: bank_admin
+      POSTGRES_PASSWORD: BankSecurePassword2026
+      POSTGRES_DB: core_banking
+    ports:
+      - "5432:5432"                     # Map port 5432 from inside the container to your local laptop port
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # Keep the data safe on your machine even if the container stops
+
+# Define the persistent storage space
+volumes:
+  postgres_data:
