@@ -1,25 +1,59 @@
-version: '3.8'
+# for repeated kafka configs for multiple clusters/broker nodes.
+x-kafka-common: &kafka-common
 
-# Created isolated virtual network so our future services can talk to each other
-networks:
-  banking_network:
-    driver: bridge
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+  KAFKA_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS}
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR}
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR}
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: ${KAFKA_TRANSACTION_STATE_LOG_MIN_ISR}
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: ${KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS}
+
 
 services:
-  postgres-source:
-    image: postgres:15                  # Pulls the official Postgres version 15 from Docker Hub
-    container_name: postgres_source     # Give our running container a clear name
-    networks:
-      - banking_network                 # Attach it to our private network
-    environment:
-      POSTGRES_USER: bank_admin
-      POSTGRES_PASSWORD: BankSecurePassword2026
-      POSTGRES_DB: core_banking
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: kafka_broker1
     ports:
-      - "5432:5432"                     # Map port 5432 from inside the container to your local laptop port
-    volumes:
-      - postgres_data:/var/lib/postgresql/data  # Keep the data safe on your machine even if the container stops
+      - "9092:9092"
+    restart: unless-stopped
 
-# Define the persistent storage space
+    environment:
+      <<: *kafka-common
+      # for node 1, single broker
+      KAFKA_NODE_ID: ${KAFKA_NODE_ID}
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - kafka-network
+
+# ===================Kafka UI=========
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka_UI
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: Local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+
+#  wil implement when scalling for 2 or 3 broker nodes
+    #   DYNAMIC_CONFIG_ENABLED: 'true'
+    # volumes:
+    #   - ~/kui/config.yml:/etc/kafkaui/dynamic_config.yaml
+
+    networks:
+      - kafka-network
+
 volumes:
-  postgres_data:
+  kafka-data:
+
+networks:
+  kafka-network:
+    driver: bridge

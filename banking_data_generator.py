@@ -31,10 +31,13 @@ except Exception as e:
 #  Event Generator
 fake_generator = Faker()
 
+# creating a pool for 100 accounts to check the velocity rules, which can detect repeted transactions
+account_pool = [f"ACC-{random.randint(100000, 999999)}" for _ in range(100)]
+
 def run_event_generator():
     global total_pushed_records
     transaction_id = str(uuid.uuid4())
-    account_id = f"ACC-{random.randint(100000, 999999)}"
+    account_id = random.choice(account_pool)
     customer_name = fake_generator.name()
     amount = round(random.uniform(10.00, 25000.00), 2)
     tx_type = random.choice(["DEPOSIT", "WITHDRAWAL", "TRANSFER"])
